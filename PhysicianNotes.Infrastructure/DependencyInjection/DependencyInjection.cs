@@ -5,6 +5,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OpenAI;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using PhysicianNotes.Application.Blob;
 using PhysicianNotes.Application.Grpc;
 using PhysicianNotes.Application.UseCases.GeneratePhysicianNote;
@@ -14,6 +18,7 @@ using PhysicianNotes.Infrastructure.Data.Grpc;
 using PhysicianNotes.Infrastructure.Data.Mappers;
 using RecordingGrpcService.Grpc.Protos;
 using Serilog;
+using Serilog.Sinks.OpenTelemetry;
 using System.ClientModel;
 
 namespace PhysicianNotes.Infrastructure.DependencyInjection;
@@ -76,15 +81,73 @@ public static class DependencyInjection
     }
 
     public static void AddHostInfrastructure(
-        this IHostBuilder hostBuilder,
-        IConfiguration configuration)
+    this IHostBuilder hostBuilder,
+    IConfiguration configuration)
     {
+        var otlpEndpoint = configuration["Otlp:Endpoint"] ?? "http://localhost:4317";
+        var otlpProtocol = configuration["Otlp:Protocol"] ?? "grpc";
+        var otlpHeaders = configuration["Otlp:Headers"];
+        var serilogProtocol = otlpProtocol.Equals("http/protobuf", StringComparison.OrdinalIgnoreCase)
+            ? OtlpProtocol.HttpProtobuf
+            : OtlpProtocol.Grpc;
+
         hostBuilder.UseSerilog((context, services, loggerConfiguration) =>
         {
             loggerConfiguration
                 .ReadFrom.Configuration(configuration)
                 .ReadFrom.Services(services)
-                .Enrich.FromLogContext();
+                .Enrich.FromLogContext()
+                .WriteTo.OpenTelemetry(options =>
+                {
+                    options.Endpoint = otlpEndpoint;
+                    options.Protocol = serilogProtocol;
+                    options.ResourceAttributes = new Dictionary<string, object>
+                    {
+                        ["service.name"] = "PhysicianNotes.Api"
+                    };
+                    if (!string.IsNullOrEmpty(otlpHeaders))
+                    {
+                        options.Headers = otlpHeaders
+                            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                            .Select(kv => kv.Split('=', 2))
+                            .ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim());
+                    }
+                });
         });
+    }
+
+    public static IServiceCollection AddObservability(
+    this IServiceCollection services,
+    IConfiguration configuration)
+    {
+        var otlpEndpoint = configuration["Otlp:Endpoint"] ?? "http://localhost:4317";
+        var otlpProtocol = configuration["Otlp:Protocol"] ?? "grpc";
+        var otlpHeaders = configuration["Otlp:Headers"];
+        var exportProtocol = otlpProtocol.Equals("http/protobuf", StringComparison.OrdinalIgnoreCase)
+            ? OtlpExportProtocol.HttpProtobuf
+            : OtlpExportProtocol.Grpc;
+
+        void ConfigureExporter(OtlpExporterOptions otlp)
+        {
+            otlp.Endpoint = new Uri(otlpEndpoint);
+            otlp.Protocol = exportProtocol;
+            if (!string.IsNullOrEmpty(otlpHeaders))
+                otlp.Headers = otlpHeaders;
+        }
+
+        services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource
+                .AddService(serviceName: "PhysicianNotes.Api"))
+            .WithTracing(tracing => tracing
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddOtlpExporter(ConfigureExporter))
+            .WithMetrics(metrics => metrics
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddRuntimeInstrumentation()
+                .AddOtlpExporter(ConfigureExporter));
+
+        return services;
     }
 }

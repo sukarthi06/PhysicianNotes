@@ -1,4 +1,5 @@
 using PhysicianNotes.Api;
+using PhysicianNotes.Api.Common;
 using PhysicianNotes.Api.Endpoints;
 using PhysicianNotes.Infrastructure.DependencyInjection;
 using Scalar.AspNetCore;
@@ -13,7 +14,11 @@ builder.Services.AddSwaggerGen();
 
 builder.Host.AddHostInfrastructure(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddObservability(builder.Configuration);
 builder.Services.AddAppServices(builder.Configuration);
+
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 //#region "CORS"
 //builder.Services.AddCors(options =>
@@ -29,6 +34,8 @@ builder.Services.AddAppServices(builder.Configuration);
 //#endregion
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Local"))

@@ -29,7 +29,7 @@ public class GetPhysicianNoteHandler(
             logger.LogWarning("Physician note is not found for RecordingId: {RecordingId}", recordingId);
             return null;
         }
-        
+        logger.LogInformation("Physician note retrieved successfully for RecordingId: {RecordingId}", recordingId);
         return physicianNote;
     }
 }
