@@ -53,6 +53,14 @@ jobs:
             --push .
           echo "::notice title=Container image published::Image pushed to ACR for commit ${{ github.event.workflow_run.head_sha }}."
 
+      - name: Set ASPNETCORE_ENVIRONMENT
+        run: |
+          az webapp config appsettings set \
+            --name ${{ env.WEBAPP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --settings "ASPNETCORE_ENVIRONMENT=UAT"
+          echo "::notice title=Environment updated::ASPNETCORE_ENVIRONMENT app setting was set to UAT."
+
       - name: Set OpenAI API key
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
