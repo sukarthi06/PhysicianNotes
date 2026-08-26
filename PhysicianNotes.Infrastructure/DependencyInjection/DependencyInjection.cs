@@ -139,7 +139,8 @@ public static class DependencyInjection
             .ConfigureResource(resource => resource
                 .AddService(serviceName: "PhysicianNotes.Api"))
             .WithTracing(tracing => tracing
-                .AddAspNetCoreInstrumentation()
+                .AddAspNetCoreInstrumentation(options =>
+                    options.Filter = httpContext => httpContext.Request.Path != "/")
                 .AddHttpClientInstrumentation()
                 .AddOtlpExporter(ConfigureExporter))
             .WithMetrics(metrics => metrics
