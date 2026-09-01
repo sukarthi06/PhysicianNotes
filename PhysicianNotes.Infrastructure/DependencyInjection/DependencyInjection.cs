@@ -4,6 +4,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http.Resilience;
 using OpenAI;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
@@ -14,8 +15,10 @@ using PhysicianNotes.Application.Grpc;
 using PhysicianNotes.Application.UseCases.GeneratePhysicianNote;
 using PhysicianNotes.Infrastructure.Ai;
 using PhysicianNotes.Infrastructure.Blob;
+using PhysicianNotes.Infrastructure.Clinical;
 using PhysicianNotes.Infrastructure.Data.Grpc;
 using PhysicianNotes.Infrastructure.Data.Mappers;
+using Polly;
 using RecordingGrpcService.Grpc.Protos;
 using Serilog;
 using Serilog.Sinks.OpenTelemetry;
@@ -76,7 +79,24 @@ public static class DependencyInjection
 
         services.AddScoped<IClinicalFactsExtractor, OpenAiClinicalFactsExtractor>();
         services.AddScoped<ISoapNoteGenerator, OpenAiSoapNoteGenerator>();
-        
+
+        services.AddHttpClient<IIcd10CodeLookup, Icd10CodeLookup>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["Icd10Lookup:BaseUrl"]!);
+        })
+        .AddResilienceHandler("icd10-retry", builder =>
+        {
+            builder.AddRetry(new HttpRetryStrategyOptions
+            {
+                MaxRetryAttempts = 3,
+                BackoffType = DelayBackoffType.Exponential,
+                Delay = TimeSpan.FromMilliseconds(500),
+                ShouldHandle = args => ValueTask.FromResult(
+                    args.Outcome.Result is { IsSuccessStatusCode: false } ||
+                    args.Outcome.Exception is HttpRequestException)
+            });
+        });
+
         return services;
     }
 

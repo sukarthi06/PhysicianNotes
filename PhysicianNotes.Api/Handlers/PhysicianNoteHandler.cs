@@ -14,6 +14,7 @@ public class PhysicianNoteHandler(
     ITranscriptObjectStorage transcriptObjectStorage,
     IClinicalFactsExtractor extractor,
     ISoapNoteGenerator generator,
+    IIcd10CodeLookup icd10CodeLookup,
     ILogger<PhysicianNoteHandler> logger)
 {
     public async Task<bool> HandleAsync(RecordingId recordingId, CancellationToken ct)
@@ -26,7 +27,7 @@ public class PhysicianNoteHandler(
         }
 
         var recordingTranscript = await transcriptObjectStorage.DownloadTranscriptAsync(recordingId, transcriptPath, ct);
-        if(recordingTranscript is null)
+        if (recordingTranscript is null)
             return false;
 
         var transcript = new Transcript(recordingTranscript.Text);
@@ -36,21 +37,26 @@ public class PhysicianNoteHandler(
                 transcript,
                 ct);
 
-        var soapNote =
-            await generator.GenerateAsync(
-                clinicalFacts,
-                ct);
+        var icd10Descriptions = clinicalFacts.Diagnoses.Count > 0
+            ? clinicalFacts.Diagnoses
+            : [clinicalFacts.ChiefComplaint ?? string.Empty];
+
+        var soapNoteTask = generator.GenerateAsync(clinicalFacts, ct);
+        var icd10CodesTask = icd10CodeLookup.GetIcd10CodeAsync(recordingId, icd10Descriptions, ct);
+
+        await Task.WhenAll(soapNoteTask, icd10CodesTask);
 
         var physicianNoteId = PhysicianNoteId.Of(Guid.NewGuid());
         var physicianNote = new PhysicianNote
         {
             PhysicianNoteId = physicianNoteId,
-            SoapNote = soapNote
+            SoapNote = soapNoteTask.Result,
+            Icd10Codes = icd10CodesTask.Result ?? []
         };
 
         var destinationPath = $"{DateTime.UtcNow:yyyy-MM-dd}/{physicianNoteId.Value}.json";
 
-        var response = 
+        var response =
             await transcriptObjectStorage.UploadPhysicianNoteAsync(physicianNote, destinationPath, ct);
         if (!response)
         {

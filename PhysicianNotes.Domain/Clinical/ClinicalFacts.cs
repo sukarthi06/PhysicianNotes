@@ -33,3 +33,19 @@ public class ClinicalFacts
 
 //FollowUpInstructions:
 //- Return if symptoms worsen
+
+/*
+ | Property               | Example                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ChiefComplaint`       | `"Persistent cough for three weeks"`                                                                                    |
+| `Symptoms`             | `["Cough", "Fatigue", "Fever at night", "Shortness of breath"]`                                                         |
+| `RelevantHistory`      | `["History of asthma", "Previous episodes of bronchitis"]`                                                              |
+| `Medications`          | `["Albuterol inhaler", "Lisinopril 10 mg daily"]`                                                                       |
+| `Allergies`            | `["Penicillin"]`                                                                                                        |
+| `Findings`             | `["Temperature 100.2°F", "Wheezing noted on auscultation", "Oxygen saturation 96%"]`                                    |
+| `Diagnoses`            | `["Acute bronchitis", "Asthma exacerbation"]`                                                                           |
+| `Orders`               | `["Chest X-ray", "CBC", "COVID-19 test"]`                                                                               |
+| `FollowUpInstructions` | `["Follow up in one week", "Return sooner if breathing worsens", "Seek emergency care for severe shortness of breath"]` |
+| `PatientEducation`     | `["Increase fluid intake", "Use inhaler as prescribed", "Avoid cigarette smoke"]`                                       |
+
+*/

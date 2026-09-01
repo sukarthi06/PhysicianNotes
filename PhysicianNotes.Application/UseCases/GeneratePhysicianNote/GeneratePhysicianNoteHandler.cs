@@ -2,37 +2,34 @@
 
 namespace PhysicianNotes.Application.UseCases.GeneratePhysicianNote;
 
-//public sealed class GeneratePhysicianNoteHandler
+//public sealed class GeneratePhysicianNoteHandler(
+//    IClinicalFactsExtractor clinicalFactsExtractor,
+//    ISoapNoteGenerator soapNoteGenerator,
+//    IIcd10CodeLookup icd10CodeLookup)
 //    : IGeneratePhysicianNoteHandler
 //{
-//    private readonly IClinicalFactsExtractor _clinicalFactsExtractor;
-//    private readonly ISoapNoteGenerator _soapNoteGenerator;
-
-//    public GeneratePhysicianNoteHandler(
-//        IClinicalFactsExtractor clinicalFactsExtractor,
-//        ISoapNoteGenerator soapNoteGenerator)
-//    {
-//        _clinicalFactsExtractor = clinicalFactsExtractor;
-//        _soapNoteGenerator = soapNoteGenerator;
-//    }
-
 //    public async Task<PhysicianNote> HandleAsync(
 //        GeneratePhysicianNoteRequest request,
 //        CancellationToken cancellationToken = default)
 //    {
 //        var clinicalFacts =
-//            await _clinicalFactsExtractor.ExtractAsync(
+//            await clinicalFactsExtractor.ExtractAsync(
 //                request.Transcript,
 //                cancellationToken);
 
-//        var soapNote =
-//            await _soapNoteGenerator.GenerateAsync(
-//                clinicalFacts,
-//                cancellationToken);
+//        var icd10Descriptions = clinicalFacts.Diagnoses.Count > 0
+//            ? clinicalFacts.Diagnoses
+//            : [clinicalFacts.ChiefComplaint ?? string.Empty];
+
+//        var soapNoteTask = soapNoteGenerator.GenerateAsync(clinicalFacts, cancellationToken);
+//        var icd10CodesTask = icd10CodeLookup.GetIcd10CodeAsync(icd10Descriptions);
+
+//        await Task.WhenAll(soapNoteTask, icd10CodesTask);
 
 //        return new PhysicianNote
 //        {
-//            SoapNote = soapNote
+//            SoapNote = soapNoteTask.Result,
+//            Icd10Codes = icd10CodesTask.Result ?? []
 //        };
 //    }
 //}

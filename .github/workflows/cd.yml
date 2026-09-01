@@ -122,6 +122,14 @@ jobs:
             --settings "ClinicalGrpcService__Address=$CLINICAL_GRPC_ADDRESS"
           echo "::notice title=Clinical gRPC address updated::ClinicalGrpcService__Address app setting was updated."
 
+      - name: Set ICD-10 lookup base URL
+        run: |
+          az webapp config appsettings set \
+            --name ${{ env.WEBAPP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --settings "Icd10Lookup__BaseUrl=https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/"
+          echo "::notice title=ICD-10 lookup base URL updated::Icd10Lookup__BaseUrl app setting was updated."
+
       - name: Set OTLP endpoints and protocol
         env:
           OTLP_ENDPOINT: ${{ vars.OTLP_ENDPOINT }}
