@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PhysicianNotes.Infrastructure\PhysicianNotes.Infrastructure.csproj" />
+    <ProjectReference Include="..\PhysicianNotes.ServiceDefaults\PhysicianNotes.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>
