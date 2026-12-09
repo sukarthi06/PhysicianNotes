@@ -1,10 +1,15 @@
-﻿using Azure.Storage.Blobs;
+﻿using Azure.Identity;
+using Azure.Security.KeyVault.Keys.Cryptography;
+using Azure.Storage;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Specialized;
 using ClinicalGrpcService.Grpc.Protos;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
 using OpenAI;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
@@ -73,6 +78,37 @@ public static class DependencyInjection
         services.AddSingleton<BlobServiceClient>(sp =>
             new BlobServiceClient(configuration["Azure:StorageConnectionString"]));
 
+        services.AddOptions<BlobEncryptionOptions>()
+            .Bind(configuration.GetSection(BlobEncryptionOptions.SectionName))
+            .Validate<IHostEnvironment>(
+                (options, env) => !IsEncryptionOn(options, env) || !string.IsNullOrWhiteSpace(options.KeyId),
+                "BlobEncryption:KeyId is required. Encryption is always on outside Local, and on in Local when BlobEncryption:Enabled is true.")
+            .ValidateOnStart();
+
+        // Blob client for PHI files (transcripts, physician notes). Encrypts on upload and decrypts on download
+        // (always outside Local; in Local only when BlobEncryption:Enabled is true). Plain blobs written earlier still read normally.
+        services.AddKeyedSingleton<BlobServiceClient>(BlobEncryptionOptions.PhiClientKey, (sp, _) =>
+        {
+            var connectionString = configuration["Azure:StorageConnectionString"];
+            var encryption = sp.GetRequiredService<IOptions<BlobEncryptionOptions>>().Value;
+            var env = sp.GetRequiredService<IHostEnvironment>();
+
+            if (!IsEncryptionOn(encryption, env))
+                return new BlobServiceClient(connectionString); // Local with Enabled=false only
+
+            var credential = new DefaultAzureCredential();
+
+            return new BlobServiceClient(connectionString, new SpecializedBlobClientOptions
+            {
+                ClientSideEncryption = new ClientSideEncryptionOptions(ClientSideEncryptionVersion.V2_0)
+                {
+                    KeyEncryptionKey = new CryptographyClient(new Uri(encryption.KeyId), credential),
+                    KeyResolver = new KeyResolver(credential),
+                    KeyWrapAlgorithm = KeyWrapAlgorithm.RsaOaep256.ToString()
+                }
+            });
+        });
+
         services.AddSingleton<ITranscriptObjectStorage, AzureBlobTranscriptStorage>();
 
         #endregion
@@ -99,6 +135,11 @@ public static class DependencyInjection
 
         return services;
     }
+
+    // Local: follows BlobEncryption:Enabled (on/off for local testing).
+    // Every other environment: always encrypts; BlobEncryption:Enabled is ignored even if present.
+    private static bool IsEncryptionOn(BlobEncryptionOptions options, IHostEnvironment env)
+        => env.IsEnvironment("Local") ? options.Enabled : true;
 
     public static void AddHostInfrastructure(
     this IHostBuilder hostBuilder,

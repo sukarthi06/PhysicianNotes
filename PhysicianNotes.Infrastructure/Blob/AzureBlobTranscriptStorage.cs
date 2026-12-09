@@ -1,5 +1,6 @@
 ﻿using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PhysicianNotes.Application.Blob;
@@ -14,7 +15,7 @@ using System.Text.Json;
 namespace PhysicianNotes.Infrastructure.Blob;
 
 public sealed class AzureBlobTranscriptStorage(
-    BlobServiceClient blobServiceClient,
+    [FromKeyedServices(BlobEncryptionOptions.PhiClientKey)] BlobServiceClient blobServiceClient,
     IOptions<AzureBlobStorageOptions> options,
     ILogger<AzureBlobTranscriptStorage> logger) : ITranscriptObjectStorage
 {
