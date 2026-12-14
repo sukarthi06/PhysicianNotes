@@ -16,7 +16,7 @@ public static class KeyVaultExtensions
             new DefaultAzureCredential(),
             new AzureKeyVaultConfigurationOptions
             {
-                Manager = new PrefixKeyVaultSecretManager("GatewayAuth--"),
+                Manager = new PrefixKeyVaultSecretManager("GatewayAuth--", "GrpcAuth--"),
                 ReloadInterval = TimeSpan.FromMinutes(5)   // picks up secret rotation without restart
             });
 
@@ -28,10 +28,10 @@ public static class KeyVaultExtensions
         return builder;
     }
 
-    // Load only the gateway secrets, not everything in the vault
-    private sealed class PrefixKeyVaultSecretManager(string prefix) : KeyVaultSecretManager
+    // Load only these secrets, not everything in the vault
+    private sealed class PrefixKeyVaultSecretManager(params string[] prefixes) : KeyVaultSecretManager
     {
         public override bool Load(SecretProperties secret) =>
-            secret.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+            prefixes.Any(p => secret.Name.StartsWith(p, StringComparison.OrdinalIgnoreCase));
     }
 }

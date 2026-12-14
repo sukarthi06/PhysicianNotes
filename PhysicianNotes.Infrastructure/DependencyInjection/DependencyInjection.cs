@@ -57,16 +57,26 @@ public static class DependencyInjection
 
         #region "Grpc"
 
+        services.AddOptions<GrpcAuthOptions>()
+            .Bind(configuration.GetSection(GrpcAuthOptions.SectionName))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Secret),
+                "GrpcAuth:Secret is missing (Key Vault secret GrpcAuth--Secret).")
+            .ValidateOnStart();
+        services.AddTransient<GrpcSecretClientInterceptor>();
+
         services.AddGrpcClient<RecordingService.RecordingServiceClient>(o =>
         {
             o.Address = new Uri(configuration["RecordingGrpcService:Address"]!);
-        });
+        })
+        .AddInterceptor<GrpcSecretClientInterceptor>();
         services.AddScoped<IRecordingSessionGrpcClient, RecordingSessionGrpcClient>();
 
         services.AddGrpcClient<PhysiciansNoteRecording.PhysiciansNoteRecordingClient>(o =>
         {
             o.Address = new Uri(configuration["ClinicalGrpcService:Address"]!);
-        });
+        })
+        .AddInterceptor<GrpcSecretClientInterceptor>();
+
         services.AddSingleton<PhysicianNoteRecordingMapper>();
         services.AddScoped<IPhyNoteRecordingGrpcClient, PhyNoteRecordingGrpcClient>();
 
