@@ -16,13 +16,18 @@ public static class KeyVaultExtensions
             new DefaultAzureCredential(),
             new AzureKeyVaultConfigurationOptions
             {
-                Manager = new PrefixKeyVaultSecretManager("GatewayAuth--", "GrpcAuth--"),
+                Manager = new PrefixKeyVaultSecretManager("GatewayAuth--", "GrpcAuth--", "ServiceAuth--"),
                 ReloadInterval = TimeSpan.FromMinutes(5)   // picks up secret rotation without restart
             });
 
         builder.Services.AddOptions<GatewayAuthOptions>()
             .Bind(builder.Configuration.GetSection(GatewayAuthOptions.SectionName))
             .Validate(o => !string.IsNullOrWhiteSpace(o.Secret), "GatewayAuth:Secret is missing.")
+            .ValidateOnStart();
+
+        builder.Services.AddOptions<ServiceAuthOptions>()
+            .Bind(builder.Configuration.GetSection(ServiceAuthOptions.SectionName))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Secret), "ServiceAuth:Secret is missing.")
             .ValidateOnStart();
 
         return builder;
